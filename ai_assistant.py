@@ -1,8 +1,5 @@
 import httpx
-from config import (
-    GEMINI_API_KEY, GEMINI_MODEL,
-    GROQ_API_KEY, GROQ_MODEL,
-)
+from config import GEMINI_API_KEY, GEMINI_MODEL, GROQ_API_KEY, GROQ_MODEL
 
 SYSTEM_PROMPT = """
 تو یک دستیار تغذیه فارسی‌زبان هستی. پاسخ‌ها باید علمی، روشن، محتاطانه و کاربردی باشند.
@@ -15,25 +12,22 @@ SYSTEM_PROMPT = """
 
 def _history_for_prompt(history):
     return "\n".join(
-        f"{'کاربر' if item['role'] == 'user' else 'دستیار'}: {item['content']}"
+        f"{'کاربر' if item['role'] in ('user', 'owner_user') else 'دستیار'}: {item['content']}"
         for item in history[-12:]
     )
 
 
 async def _ask_gemini(question, history):
+    # The latest user message is already in the persisted history.
+    prior = history[:-1] if history and history[-1]["role"] in ("user", "owner_user") else history
     prompt = (
-        SYSTEM_PROMPT
-        + "\n\nگفتگوی اخیر:\n" + _history_for_prompt(history)
+        SYSTEM_PROMPT + "\n\nگفتگوی اخیر:\n" + _history_for_prompt(prior)
         + "\n\nسؤال فعلی کاربر:\n" + question
     )
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent"
-    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     async with httpx.AsyncClient(timeout=45) as client:
         response = await client.post(
-            url,
-            params={"key": GEMINI_API_KEY},
+            url, params={"key": GEMINI_API_KEY},
             json={"contents": [{"parts": [{"text": prompt}]}]},
         )
         response.raise_for_status()
@@ -43,21 +37,16 @@ async def _ask_gemini(question, history):
 
 async def _ask_groq(question, history):
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    for item in history[-12:]:
+    prior = history[:-1] if history and history[-1]["role"] in ("user", "owner_user") else history
+    for item in prior[-12:]:
         role = "assistant" if item["role"] == "assistant" else "user"
         messages.append({"role": role, "content": item["content"]})
-    if not history or history[-1]["content"] != question:
-        messages.append({"role": "user", "content": question})
-
+    messages.append({"role": "user", "content": question})
     async with httpx.AsyncClient(timeout=45) as client:
         response = await client.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {GROQ_API_KEY}"},
-            json={
-                "model": GROQ_MODEL,
-                "messages": messages,
-                "temperature": 0.4,
-            },
+            json={"model": GROQ_MODEL, "messages": messages, "temperature": 0.4},
         )
         response.raise_for_status()
         data = response.json()
@@ -71,11 +60,9 @@ async def ask_ai(question, history):
             return await _ask_gemini(question, history)
         except Exception as exc:
             errors.append(f"Gemini: {exc}")
-
     if GROQ_API_KEY:
         try:
             return await _ask_groq(question, history)
         except Exception as exc:
             errors.append(f"Groq: {exc}")
-
     raise RuntimeError(" | ".join(errors) or "No AI provider configured")
