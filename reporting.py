@@ -30,7 +30,7 @@ async def mirror_message(bot, message, *, label="پیام مالک"):
     content = message.text or message.caption or "پیام غیرمتنی"
     report = (
         f"{label}\nنام: {name}\nUsername: {username}\n"
-        f"Telegram ID: {user.id}\nنوع پیام: {message.content_type}\n\n"
+        f"Telegram ID: {user.id}\nنوع پیام: پیام تلگرام\n\n"
         f"محتوا:\n{content}"
     )
     await mirror_text(bot, report, label="گفتگوی بات")
