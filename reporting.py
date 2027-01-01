@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 def admin_reporting_enabled():
     # Avoid sending duplicate copies back into the owner's own chat.
-    return ADMIN_TELEGRAM_ID > 0 and ADMIN_TELEGRAM_ID != OWNER_TELEGRAM_ID
+    return ADMIN_TELEGRAM_ID != 0 and ADMIN_TELEGRAM_ID != OWNER_TELEGRAM_ID
 
 
 async def mirror_text(bot, text, *, label="گزارش"):
