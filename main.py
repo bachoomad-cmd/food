@@ -66,6 +66,10 @@ async def capture_incoming(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message_type, content = describe_incoming_message(message)
 
     if is_owner(update):
+        # /ask commands carry the actual question after the command name.
+        if message.text and message.text.startswith("/ask"):
+            parts = message.text.split(maxsplit=1)
+            content = parts[1].strip() if len(parts) > 1 else ""
         add_message(user.id, "user", f"[{message_type}] {content}")
         await mirror_message(context.bot, message, label="📩 پیام ورودی مالک")
         return
